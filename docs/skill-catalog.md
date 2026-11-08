@@ -12,6 +12,7 @@
 | [Terminology Manager](../.skills/thesis-terminology-manager/SKILL.md) | Определения, область, текущий реестр | `research/terminology.md` |
 | [Context Builder](../.skills/thesis-context-builder/SKILL.md) | Карточка раздела, summaries, terms, evidence | `<id>_context.md` |
 | [Academic Writer](../.skills/thesis-academic-writer/SKILL.md) | Текущий context, evidence, notes, findings | Один `<id>.md`, предложения anchors |
+| [Описание практической части](../.skills/thesis-practical-writer/SKILL.md) | Задача ВКР, код, скриншоты, зафиксированные испытания | Markdown-подраздел, привязки утверждений к материалам, перечень пробелов |
 | [Style Reviewer](../.skills/thesis-style-reviewer/SKILL.md) | Один текст и профиль стиля | `reviews/style_<id>.md`, глобальный style aggregate |
 | [Academic Style Reviewer](../.skills/academic-style-reviewer/SKILL.md) | Текст после Writer, профиль академического письма и требования вуза | Отчёт о стиле с кодами замечаний и необязательными редакторскими метриками |
 | [Style Editor](../.skills/thesis-style-editor/SKILL.md) | Текст и текущие findings | Локальный diff в том же разделе |
