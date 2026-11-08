@@ -1,0 +1,27 @@
+# Local copies installed for Codex. Share the originals in .skills/.
+/.agents/skills/
+/.codex/
+
+# Thesis drafts, source files, reports, state, exports and archives.
+/thesis/*
+!/thesis/research/
+/thesis/research/*
+!/thesis/research/ai_style_research.md
+
+# Local detector weights and Python runtime files.
+*.onnx
+*.onnx.data
+__pycache__/
+*.py[cod]
+/.venv/
+/venv/
+.pytest_cache/
+
+# Local settings, credentials and temporary files.
+.env
+.env.*
+!.env.example
+*.tmp
+*.log
+.DS_Store
+Thumbs.db

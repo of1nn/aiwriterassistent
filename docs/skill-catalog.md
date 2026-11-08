@@ -1,0 +1,58 @@
+# Технический каталог
+
+Каждый связанный `SKILL.md` содержит `name`, Purpose, Input files, Output files, Allowed tools, Workflow, Validation и Failure cases. Инструменты описаны как возможности, а не как имена конкретного API. Все доменные пути — внутри `thesis_root`. Полномочия записи дополняются общим протоколом staging/публикации; запись вне allowlist не подразумевается.
+
+| Skill / спецификация | Основные входы | Доменные выходы |
+|---|---|---|
+| [Bootstrap](../.skills/thesis-bootstrap/SKILL.md) | Исходное задание, методичка, план, материалы | `project.md`, решения |
+| [Planner](../.skills/thesis-planner/SKILL.md) | Project, замечания, существующий план | `plan/outline.md`, `plan/sections/<id>.md` |
+| [Literature Search](../.skills/thesis-literature-search/SKILL.md) | Вопрос раздела, требования, каталог, gaps | `literature/searches/<run>.md`, записи `sources.md` |
+| [Source Reader](../.skills/thesis-source-reader/SKILL.md) | Запись источника и доступный оригинал | `source_notes/<S-ID>.md`, разрешённые originals |
+| [Evidence Mapper](../.skills/thesis-evidence-mapper/SKILL.md) | Claims, notes, оригиналы, results | `research/evidence/<id>.md`, `research/claim_usage/<id>.md`, индекс evidence_map |
+| [Terminology Manager](../.skills/thesis-terminology-manager/SKILL.md) | Определения, область, текущий реестр | `research/terminology.md` |
+| [Context Builder](../.skills/thesis-context-builder/SKILL.md) | Карточка раздела, summaries, terms, evidence | `<id>_context.md` |
+| [Academic Writer](../.skills/thesis-academic-writer/SKILL.md) | Текущий context, evidence, notes, findings | Один `<id>.md`, предложения anchors |
+| [Style Reviewer](../.skills/thesis-style-reviewer/SKILL.md) | Один текст и профиль стиля | `reviews/style_<id>.md`, глобальный style aggregate |
+| [Academic Style Reviewer](../.skills/academic-style-reviewer/SKILL.md) | Текст после Writer, профиль академического письма и требования вуза | Отчёт о стиле с кодами замечаний и необязательными редакторскими метриками |
+| [Style Editor](../.skills/thesis-style-editor/SKILL.md) | Текст и текущие findings | Локальный diff в том же разделе |
+| [Citation Reviewer](../.skills/thesis-citation-reviewer/SKILL.md) | Текст, каталог, originals, evidence, bibliography | Локальные и глобальный citation reports |
+| [Factual Reviewer](../.skills/thesis-factual-reviewer/SKILL.md) | Текст, первоисточники, данные/результаты | Локальные и глобальный factuality reports |
+| [Consistency Reviewer](../.skills/thesis-consistency-reviewer/SKILL.md) | Карта задач, terms, summaries, тексты пакетами | `reviews/consistency.md` |
+| [Chapter Summarizer](../.skills/thesis-chapter-summarizer/SKILL.md) | Текст, проверки, evidence | `<id>_summary.md`, `context/thesis_summary.md` |
+| [Feedback Processor](../.skills/thesis-feedback-processor/SKILL.md) | Точное замечание, текст, план, решения | FB-запись, решение, адресные patches |
+| [Final Reviewer](../.skills/thesis-final-reviewer/SKILL.md) | Требования, результаты, актуальные reviews | `reviews/final.md` |
+| [AI Style Research](../.skills/thesis-ai-style-research/SKILL.md) | Вопросы исследования, предыдущий обзор | `research/ai_style_research.md` |
+| [Research Recorder](../.skills/thesis-research-recorder/SKILL.md) | Реальные данные, методы, журналы | Methods, `results/<R-ID>.md`, производные таблицы |
+| [Bibliography Builder](../.skills/thesis-bibliography-builder/SKILL.md) | Использованные S-ID, каталог, стандарт | `bibliography.md`, `exports/citation_mapping.json` |
+| [Orchestrator](../.skills/thesis-orchestrator/SKILL.md) | State, журнал, текущие задачи/результаты | State/events и публикация разрешённых изменений |
+
+## Независимый запуск
+
+Например: «Выполни `thesis-citation-reviewer` для раздела `02_01` в указанном thesis_root; входы — текущий текст, evidence этого раздела и связанные записи источников; разрешённый доменный выход — его локальный citation report». Результат должен содержать read_set с хешами и findings. Не нужно предварительно запускать Writer или читать все навыки. Если необходимого входа нет, Skill возвращает partial/blocked и конкретный пробел.
+
+## Соответствие исходному запросу
+
+| Пункт запроса | Где раскрыт |
+|---|---|
+| 1. Общая архитектура | architecture.md; contracts.md; agents.md |
+| 2. Bootstrap | thesis-bootstrap |
+| 3. Planner | thesis-planner |
+| 4. Chapter Context Builder | thesis-context-builder |
+| 5. Literature Search | thesis-literature-search |
+| 6. Source Reader | thesis-source-reader |
+| 7. Evidence Mapper | thesis-evidence-mapper |
+| 8. Writer | thesis-academic-writer |
+| 9. Natural Style Editor | thesis-style-editor |
+| 10. Research Agent / AI-стиль | thesis-ai-style-research; agents/ai-style-research.md; готовый обзор |
+| 11. Style Reviewer | thesis-style-reviewer |
+| 12. Citation Reviewer | thesis-citation-reviewer |
+| 13. Factual Reviewer | thesis-factual-reviewer |
+| 14. Cross-Chapter Reviewer | thesis-consistency-reviewer |
+| 15. Terminology Manager | thesis-terminology-manager |
+| 16. Chapter Summarizer | thesis-chapter-summarizer |
+| 17. Supervisor Feedback | thesis-feedback-processor |
+| 18. Final Reviewer | thesis-final-reviewer |
+| 19. Workflow | architecture.md, раздел 5 |
+| 20. Техническая реализация и MVP | Все SKILL.md; contracts.md; architecture.md, разделы 3 и 8 |
+
+Три дополнительных навыка закрывают технические пробелы исходной цепочки: Research Recorder — собственные практические доказательства, Bibliography Builder — отображение стабильных IDs в стандарт оформления, Orchestrator — маршрутизация и публикация. Они не смешивают эти обязанности с Writer.
