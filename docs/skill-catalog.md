@@ -23,6 +23,7 @@
 | [Final Reviewer](../.skills/thesis-final-reviewer/SKILL.md) | Требования, результаты, актуальные reviews | `reviews/final.md` |
 | [AI Style Research](../.skills/thesis-ai-style-research/SKILL.md) | Вопросы исследования, предыдущий обзор | `research/ai_style_research.md` |
 | [Research Recorder](../.skills/thesis-research-recorder/SKILL.md) | Реальные данные, методы, журналы | Methods, `results/<R-ID>.md`, производные таблицы |
+| [Рисунки и таблицы ВКР](../.skills/thesis-figures-and-tables/SKILL.md) | Markdown-раздел, готовые изображения, проверенные данные, порядок разделов и требования вуза | Рисунки и таблицы с подписями, обновлённые упоминания, копии изображений |
 | [Bibliography Builder](../.skills/thesis-bibliography-builder/SKILL.md) | Использованные S-ID, каталог, стандарт | `bibliography.md`, `exports/citation_mapping.json` |
 | [Orchestrator](../.skills/thesis-orchestrator/SKILL.md) | State, журнал, текущие задачи/результаты | State/events и публикация разрешённых изменений |
 
