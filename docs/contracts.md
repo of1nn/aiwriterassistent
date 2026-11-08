@@ -52,6 +52,8 @@
 
 `plan/outline.md`: revision, порядок ID разделов, названия, зависимости, карта task_id → section_id → ожидаемый результат, суммарный бюджет. Карточка `plan/sections/<id>.md`: id, parent_id, title, **text_path, context_path, summary_path**, goal, questions, task_ids, word/page budget с оговоркой о вёрстке, needed_sources, expected_findings (ожидаемый вид результата, не заранее предрешённый ответ), prerequisite_ids, связь с предыдущим/следующим, excluded_topics, acceptance. Перестановка разделов меняет порядок, а не их сущность.
 
+При создании или обновлении плана указать в outline `anchor_scenarios` по главам и привязки к разделам, в карточках — `rhetorical_mode` и `opening`. Старые карточки допустимы. При драфтинге без этих полей Writer выбирает вход по задаче и доступным соседним карточкам.
+
 Все Skills разрешают пути через карточку раздела: шаблон `<id>.md` — соглашение по умолчанию, а не вычисление пути для всех случаев. Например, `intro` → `chapters/00/introduction.md`, context → `chapters/00/intro_context.md`, summary → `chapters/00/intro_summary.md`; `conclusion` → `chapters/99/conclusion.md`. Выводы главы — отдельный обычный раздел `ch01-conclusion` с оригиналом `chapters/01/conclusion.md`, собственной карточкой, контекстом, summary и проверками. `chapters/01/chapter.md` собирает издатель детерминированным соединением оригиналов в порядке плана; он не создаёт нового содержания и зависит от путей, порядка и хешей оригиналов. Конкретный сборщик относится к будущему рантайму; при последовательном исполнении это та же механическая операция издателя.
 
 ## C. Источники и конспекты
