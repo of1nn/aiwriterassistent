@@ -6,7 +6,7 @@
 |---|---|---|---|
 | [Coordinator](../agents/coordinator.md) | Длинная многошаговая работа и восстановление | Orchestrator | Один издатель state и принятых patches |
 | [Research](../agents/research.md) | Много источников, длинные статьи, специализированные данные | Search, Reader, Research Recorder | Собственный staging, не общий каталог напрямую |
-| [Writer](../agents/writer.md) | Изоляция одного раздела от большого чата | Academic Writer | Только предложение изменения одного раздела |
+| [Writer](../agents/writer.md) | Изоляция одного раздела от большого чата | Academic Writer, Practical Writer | Только предложение изменения одного раздела |
 | [Review](../agents/review.md) | Независимая проверка основания и согласованности | Citation, Factual, Style, Consistency, Final | Собственные отчёты, без правки глав |
 | [AI Style Research](../agents/ai-style-research.md) | Специальный обзор исследований детекторов | AI Style Research | Один обзор и журнал источников |
 

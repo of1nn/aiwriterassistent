@@ -9,6 +9,7 @@
 !/thesis/research/ai_style_research.md
 
 # Local detector weights and Python runtime files.
+/.models/
 *.onnx
 *.onnx.data
 __pycache__/
