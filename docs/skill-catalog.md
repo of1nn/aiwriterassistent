@@ -13,8 +13,8 @@
 | [Context Builder](../.skills/thesis-context-builder/SKILL.md) | Карточка раздела, summaries, terms, evidence | `<id>_context.md` |
 | [Academic Writer](../.skills/thesis-academic-writer/SKILL.md) | Текущий context, evidence, notes, findings | Один `<id>.md`, предложения anchors |
 | [Описание практической части](../.skills/thesis-practical-writer/SKILL.md) | Задача ВКР, код, скриншоты, зафиксированные испытания | Markdown-подраздел, привязки утверждений к материалам, перечень пробелов |
-| [Style Reviewer](../.skills/thesis-style-reviewer/SKILL.md) | Один текст и профиль стиля | `reviews/style_<id>.md`, глобальный style aggregate |
-| [Academic Style Reviewer](../.skills/academic-style-reviewer/SKILL.md) | Текст после Writer, профиль академического письма и требования вуза | Отчёт о стиле с кодами замечаний и необязательными редакторскими метриками |
+| [Academic Style Reviewer](../.skills/academic-style-reviewer/SKILL.md) | Текст после Writer, карточка, контекст, профиль академического письма, требования вуза | `reviews/style_<id>.md` с кодами замечаний, `reviews/structural_<id>.json`, глобальный `reviews/style.md` |
+| [Style Reviewer](../.skills/thesis-style-reviewer/SKILL.md) | — | Совместимое имя: выполняет Academic Style Reviewer |
 | [Style Editor](../.skills/thesis-style-editor/SKILL.md) | Текст и текущие findings | Локальный diff в том же разделе |
 | [Citation Reviewer](../.skills/thesis-citation-reviewer/SKILL.md) | Текст, каталог, originals, evidence, bibliography | Локальные и глобальный citation reports |
 | [Factual Reviewer](../.skills/thesis-factual-reviewer/SKILL.md) | Текст, первоисточники, данные/результаты | Локальные и глобальный factuality reports |
@@ -27,6 +27,19 @@
 | [Рисунки и таблицы ВКР](../.skills/thesis-figures-and-tables/SKILL.md) | Markdown-раздел, готовые изображения, проверенные данные, порядок разделов и требования вуза | Рисунки и таблицы с подписями, обновлённые упоминания, копии изображений |
 | [Bibliography Builder](../.skills/thesis-bibliography-builder/SKILL.md) | Использованные S-ID, каталог, стандарт | `bibliography.md`, `exports/citation_mapping.json` |
 | [Orchestrator](../.skills/thesis-orchestrator/SKILL.md) | State, журнал, текущие задачи/результаты | State/events и публикация разрешённых изменений |
+
+## Автоматические проверки
+
+Скрипты запускаются из корня репозитория скиллов командой `python -X utf8 tools/<скрипт>`. Их результат — кандидаты и нарушения правил, а не решение о готовности: findings в отчёте выставляет владелец проверки.
+
+| Скрипт | Что проверяет | Кто запускает и когда |
+|---|---|---|
+| `plan_check.py <thesis_root>` | Карточки и outline: закрытый список `opening`, не более двух `scenario`, разные режимы и начала соседних разделов, лимиты `anchor_scenarios`, неравные объёмы, циклы предпосылок, заголовки написанных разделов | Planner после правки плана; Final Reviewer |
+| `plan_check.py <thesis_root> --context <id> --context-only` | Заполненность `already_said` и `forbidden_restatements` (или явная пустота с причиной), совпадение `opening` и `rhetorical_mode` с карточкой, наличие `source_quotes` | Context Builder после сборки; Orchestrator перед вызовом Writer |
+| `plan_check.py <thesis_root> --manifest <список>` | Порядок файлов сборки совпадает с outline, все написанные разделы входят в сборку; производные копии сопоставляются по исходному `text_path` в конце пути | Orchestrator перед `build_final.py` |
+| `structural_style.py <thesis_root>/<text_path> --thesis-root <thesis_root>` | Бюджеты конструкций, ритм, зачины, концовки, повторы оборотов одного раздела, сверка начала с карточкой. В оригиналах утечкой считаются только `T…`/`RQ…` | Writer — самопроверка в stdout; Academic Style Reviewer — `reviews/structural_<id>.json` |
+| `structural_style.py --thesis-root <thesis_root>` | Те же метрики по всем написанным разделам в порядке outline, повторы между разделами, сценарии на всю работу, сверка фактического начала с `opening` карточки | Orchestrator перед глобальными Consistency и Final → `reviews/structural_draft.json` |
+| `build_final.py`, `check_ai_detector.py` | Служебные ID в итоговом тексте; детекторы и структурные метрики экспорта | Orchestrator при сборке |
 
 ## Независимый запуск
 
@@ -46,7 +59,7 @@
 | 8. Writer | thesis-academic-writer |
 | 9. Natural Style Editor | thesis-style-editor |
 | 10. Research Agent / AI-стиль | thesis-ai-style-research; agents/ai-style-research.md; готовый обзор |
-| 11. Style Reviewer | thesis-style-reviewer |
+| 11. Style Reviewer | academic-style-reviewer (совместимое имя thesis-style-reviewer) |
 | 12. Citation Reviewer | thesis-citation-reviewer |
 | 13. Factual Reviewer | thesis-factual-reviewer |
 | 14. Cross-Chapter Reviewer | thesis-consistency-reviewer |

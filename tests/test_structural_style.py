@@ -70,6 +70,11 @@ class FindingTests(unittest.TestCase):
         self.assertEqual(found['CONTRAST_FRAME'], 1)
         self.assertEqual(found['INTENSIFIER'], 1)
 
+    def test_comma_a_ne_counts_as_contrast(self):
+        report = structural_report('Система поддерживает поиск решения, а не выдаёт готовый ответ.',
+                                   use_default_analyzer=False)
+        self.assertEqual(report['budgets']['contrast_frame']['count'], 1)
+
     def test_code_enumeration_and_meta_assurance(self):
         document = ('Агрегат хранит обращения (BankRequest), гарантии (Guarantee) и историю '
                     '(ApplicationStatusChange). Это правило мы проверили по коду репозитория.')
@@ -82,7 +87,171 @@ class FindingTests(unittest.TestCase):
                            for n in range(1, 5))
         report = structural_report(sections, use_default_analyzer=False)
         self.assertEqual(report['opening_types'], {'scenario': 4})
-        self.assertEqual(codes(report)['HOOK_PIVOT'], 2)
+        hooks = [f for f in report['findings'] if f['code'] == 'HOOK_PIVOT']
+        self.assertEqual(len(hooks), 4)
+        self.assertEqual([f['over_budget'] for f in hooks], [False, False, True, True])
+        self.assertTrue(all(f['pivot_to_generalization'] for f in hooks))
+
+    def test_scenario_without_pivot_counts_only_budget(self):
+        sections = ''.join(f'## {n}\n\nЕсли менеджер меняет заявку, сервер её проверяет. '
+                           f'Статья 368 ГК РФ задаёт форму.\n\n' for n in range(1, 5))
+        hooks = [f for f in structural_report(sections, use_default_analyzer=False)['findings']
+                 if f['code'] == 'HOOK_PIVOT']
+        self.assertEqual(len(hooks), 2)
+
+    def test_opening_types_use_plan_vocabulary(self):
+        cases = {
+            'Согласно ст. 368 ГК РФ гарантия выдаётся банком.': ('normative_fact', 'high'),
+            'Банковской гарантией называется обязательство гаранта.': ('definition_or_quote', 'high'),
+            'Анализ ограничен заявками одного банка за полгода.': ('data_limitation', 'high'),
+            'В таблице 2 собраны статусы заявки.': ('table_or_figure', 'high'),
+            'Класс `BankRequest` хранит обращения.': ('code_or_config', 'high'),
+            'Среднее время обработки составило 140 мс при десяти клиентах.': ('measured_result', 'high'),
+            'Можно ли проверять заявку на клиенте?': ('scenario', 'high'),
+            'В 2021 году рынок вырос.': ('normative_fact', 'low'),
+            'Сервер хранит заявки в базе.': ('unclassified', None),
+        }
+        for sentence, expected in cases.items():
+            with self.subTest(sentence=sentence):
+                report = structural_report(f'## Раздел\n\n{sentence} Второе предложение раздела.',
+                                           use_default_analyzer=False)
+                opening = report['section_openings'][0]
+                self.assertEqual((opening['type'], opening['confidence']), expected)
+
+    def test_planned_opening_mismatch_is_advisory(self):
+        document = ('## 1.1 Понятие\n\nСогласно ст. 368 ГК РФ гарантия выдаётся банком. Текст.\n\n'
+                    '## 1.2 Виды\n\nСервер хранит заявки в базе. Текст.')
+        split = document.index('## 1.2')
+        planned = [{'section_id': '01_01', 'opening': 'definition_or_quote', 'markdown_start': 0, 'markdown_end': split},
+                   {'section_id': '01_02', 'opening': 'measured_result', 'markdown_start': split,
+                    'markdown_end': len(document)}]
+        report = structural_report(document, use_default_analyzer=False, planned_openings=planned)
+        self.assertEqual([c['status'] for c in report['opening_check']], ['mismatch', 'not_verified'])
+        mismatch = next(f for f in report['findings'] if f['code'] == 'OPENING_MISMATCH')
+        self.assertFalse(mismatch['ranking'])
+        paragraph = report['paragraphs'][mismatch['paragraph_index']]
+        self.assertNotIn('OPENING_MISMATCH', paragraph['codes'])
+        self.assertIn('OPENING_MISMATCH', paragraph['advisory_codes'])
+
+    def test_opening_candidates_allow_mixed_markers(self):
+        document = '## 1.1\n\nСогласно ст. 368 ГК РФ банковская гарантия — это обязательство гаранта. Текст.'
+        planned = [{'section_id': '01_01', 'opening': 'definition_or_quote', 'markdown_start': 0,
+                    'markdown_end': len(document)}]
+        report = structural_report(document, use_default_analyzer=False, planned_openings=planned)
+        self.assertEqual(report['section_openings'][0]['type'], 'normative_fact')
+        self.assertEqual(report['opening_check'][0]['status'], 'match')
+
+    def test_single_camel_case_name_is_not_code_opening(self):
+        report = structural_report('## Раздел\n\nСервис GitHub хранит репозитории проекта. Текст.\n\n'
+                                   '## Другой\n\nЗаписи хранит модуль. Поле `status` меняется позже.',
+                                   use_default_analyzer=False)
+        self.assertEqual([o['type'] for o in report['section_openings']], ['unclassified', 'unclassified'])
+
+    def test_originals_keep_source_markers(self):
+        document = 'Гарантия выдаётся банком [S001, с. 5] и учитывается в отчёте [R001]. Задача T01 решена.'
+        export = structural_report(document, use_default_analyzer=False)
+        originals = structural_report(document, use_default_analyzer=False, id_policy='originals')
+        leak = lambda report: [f['counts'] for f in report['findings'] if f['code'] == 'INTERNAL_ID_LEAK']
+        self.assertEqual(leak(export), [{'s_markers': 1, 'r_markers': 1, 'task_codes': 1}])
+        self.assertEqual(leak(originals), [{'task_codes': 1}])
+        self.assertEqual(originals['internal_ids'], export['internal_ids'])
+
+    def test_weak_modals_over_budget(self):
+        filler = ' '.join(['текст'] * 30)
+        document = (f'Можно предположить, что {filler}. По-видимому, {filler}.\n\n'
+                    + ' '.join(['слово'] * 320) + '. Не исключено, что это так.')
+        found = [f for f in structural_report(document, use_default_analyzer=False)['findings']
+                 if f['code'] == 'EXCESSIVE_NEUTRALITY']
+        self.assertEqual([f['excerpt'] for f in found], ['По-видимому'])
+
+    def test_conclusion_closers_are_document_candidate(self):
+        paragraph = 'Сервер проверяет заявку по правилам. Таким образом, заявка остаётся корректной.'
+        report = structural_report('\n\n'.join([paragraph] * 3 + ['Сервер хранит заявки. Клиент их читает.']),
+                                   use_default_analyzer=False)
+        found = [f for f in report['findings'] if f['code'] == 'TEMPLATE_CONCLUSION']
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0]['requires_confirmation'])
+        self.assertEqual(found[0]['paragraph_indices'], [0, 1, 2])
+        self.assertIsNone(found[0]['paragraph_index'])
+        self.assertEqual(report['budgets']['conclusion_closer']['count'], 3)
+
+    def test_repeated_phrases_and_templates(self):
+        paragraphs = [f'Модуль {name} обрабатывает входящие заявки банка быстро. Важно отметить роль модуля.'
+                      for name in ('учёта', 'отчётов', 'расчётов')]
+        paragraphs.append('С одной стороны, сервер надёжен. С другой стороны, он дорог.')
+        report = structural_report('\n\n'.join(paragraphs), use_default_analyzer=False)
+        repeated = [f for f in report['findings'] if f['code'] == 'REPEATED_PHRASE']
+        texts = [f['excerpt'] for f in repeated if f['scope'] == 'document']
+        self.assertIn('обрабатывает входящие заявки банка быстро', texts)
+        self.assertEqual(codes(report)['TEMPLATE_PHRASE'], 2)
+        self.assertNotIn('входящие заявки банка', texts)
+        self.assertEqual([f['pattern'] for f in repeated if f['scope'] == 'paragraph'], ['balance_pair'])
+        self.assertGreater(report['repeated_phrases']['candidate_occurrence_share'], 0)
+
+
+    def test_announcements_are_template_intro(self):
+        document = ('В данном разделе мы рассмотрим виды гарантий. Целью данной работы является рассмотрение '
+                    'роли гарантий. Целью работы является разработка модуля учёта заявок.')
+        found = [f['phrase'].lower() for f in structural_report(document, use_default_analyzer=False)['findings']
+                 if f['code'] == 'TEMPLATE_INTRO']
+        self.assertEqual(found, ['в данном разделе мы рассмотрим', 'целью данной работы является рассмотрение'])
+
+    def test_varied_cliches_over_budget(self):
+        document = ('Следует отметить, что сервер хранит заявки. Нельзя не отметить роль клиента. '
+                    'Подводя итог, модуль работает.\n\n' + ' '.join(['слово'] * 520) + '. Как известно, всё просто.')
+        found = [f['excerpt'] for f in structural_report(document, use_default_analyzer=False)['findings']
+                 if f['code'] == 'TEMPLATE_PHRASE']
+        self.assertEqual(found, ['Нельзя не отметить', 'Подводя итог'])
+
+    def test_parenthetical_modals_and_false_balance(self):
+        document = ('Это, по всей видимости, влияет на учёт. Всё, вероятно, зависит от банка. '
+                    'Сделать это возможно, если банк согласен.\n\n'
+                    'Одни считают модуль полезным. Другие считают его лишним. Истина, видимо, где-то посередине.')
+        report = structural_report(document, use_default_analyzer=False)
+        neutral = [f for f in report['findings'] if f['code'] == 'EXCESSIVE_NEUTRALITY']
+        self.assertEqual(report['budgets']['weak_modal']['count'], 3)
+        self.assertEqual([f.get('pattern') for f in neutral], ['false_balance', None, None])
+
+    def test_specificity_candidate(self):
+        vague = ' '.join(['Обучение становится более гибким и удобным для каждого обучающегося.'] * 40)
+        concrete = ('По данным [S001, с. 4] в 2023 году сервис Moodle обслуживал 140 тыс. студентов ДГТУ, '
+                    'а «индивидуальная траектория» закреплена приказом № 12. ') * 3
+        vague_report = structural_report(vague, use_default_analyzer=False)
+        concrete_report = structural_report(concrete + vague[:400], use_default_analyzer=False)
+        found = [f for f in vague_report['findings'] if f['code'] == 'LOW_CONTEXT_SPECIFICITY']
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0]['requires_confirmation'])
+        self.assertEqual(vague_report['specificity']['anchors'], 0)
+        self.assertNotIn('LOW_CONTEXT_SPECIFICITY', codes(concrete_report))
+        self.assertGreater(concrete_report['specificity']['citations'], 0)
+
+
+class CommandLineTests(unittest.TestCase):
+    def test_thesis_root_reads_outline_order(self):
+        import json
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / 'plan' / 'sections').mkdir(parents=True)
+            (root / 'chapters').mkdir()
+            (root / 'plan' / 'outline.md').write_text('order: 01_02, 01_01\n', encoding='utf-8')
+            for section_id, opening, text in (
+                    ('01_01', 'normative_fact', '## 1.1 Норма\n\nСогласно ст. 368 ГК РФ гарантия выдаётся банком.\n'),
+                    ('01_02', 'normative_fact', '## 1.2 Виды\n\nВ таблице 2 собраны виды гарантий.\n')):
+                (root / 'plan' / 'sections' / f'{section_id}.md').write_text(
+                    f'id: {section_id}\ntext_path: chapters/{section_id}.md\nopening: {opening}\n', encoding='utf-8')
+                (root / 'chapters' / f'{section_id}.md').write_text(text, encoding='utf-8')
+            output = root / 'structural.json'
+            tool = Path(__file__).resolve().parents[1] / 'tools' / 'structural_style.py'
+            subprocess.run([sys.executable, '-X', 'utf8', str(tool), '--thesis-root', str(root),
+                            '--output', str(output)], check=True)
+            report = json.loads(output.read_text(encoding='utf-8'))
+        self.assertEqual([s['section_id'] for s in report['sources']], ['01_02', '01_01'])
+        self.assertEqual([c['status'] for c in report['opening_check']], ['mismatch', 'match'])
+        self.assertEqual(report['schema_version'], 2)
 
 
 @unittest.skipIf(load_morph()[0] is None, 'pymorphy3 is not installed')

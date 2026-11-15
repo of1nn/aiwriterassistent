@@ -1,32 +1,28 @@
 ---
 name: thesis-style-reviewer
-description: Use when reviewing a thesis section for repetition, weak transitions, empty phrasing, clichés, and mechanical academic style.
+description: Use when reviewing a thesis section for repetition, weak transitions, empty phrasing, clichés, and mechanical academic style; compatibility name that runs academic-style-reviewer.
 ---
 
 # Style Reviewer
 
 ## Purpose
-Составить конкретный редакторский отчёт без переписывания текста и без оценки AI-авторства.
+Совместимое имя Style Review. Проверку выполняет [`academic-style-reviewer`](../academic-style-reviewer/SKILL.md), который, по [общему контракту](../../docs/contracts.md) (раздел A), выполняет роль Style Review в workflow. Отдельной методики у этого Skill нет. Так два отчёта не пишутся в один `reviews/style_<id>.md`.
 
 ## Input files
-Один раздел, его карточка и требования стиля; релевантный фрагмент `research/ai_style_research.md`, если он есть. [Контракт](../../docs/contracts.md): A, F–G.
+Те же, что у `academic-style-reviewer`.
 
 ## Output files
-`reviews/style_<id>.md`; агрегат `reviews/style.md` при отдельном явно глобальном запуске с полным coverage. Главы не изменяет.
+Те же, что у `academic-style-reviewer`: `reviews/style_<id>.md`, `reviews/structural_<id>.json`, агрегат `reviews/style.md` при явном глобальном запуске. Главы не изменяет.
 
 ## Allowed tools
-Чтение, поиск повторяющихся конструкций, необязательные подсчёты с явными ограничениями, запись отчёта. Может исполняться Review Agent, вложенных вызовов нет.
+Те же, что у `academic-style-reviewer`.
 
 ## Workflow
-1. Зафиксировать хеш текста и диапазон проверки.
-2. Проверить повторы начал и конструкций, синтаксис, связность, плотность содержания, воду, аргументацию, переходы, клише, чрезмерные списки, необоснованную уверенность и скачки регистра.
-   Выполнить [обязательные эвристики профиля](../../docs/academic-style.md#обязательные-эвристики-проверки). Блокировать готовность при открытом циклическом повторе вывода.
-3. Для проблемы указать exact_excerpt, объяснение, severity и локальную рекомендацию. Симметрия абзацев сама по себе не ошибка: объяснить, что она ухудшает.
-4. Отличать необходимый повтор термина от бессодержательного перефразирования. Не предлагать синоним, меняющий смысл.
-5. Отсутствие аргумента или источника передать соответствующему reviewer как finding, не скрывать стилистической правкой.
+1. Прочитать `.skills/academic-style-reviewer/SKILL.md` и выполнить его целиком для того же раздела или черновика.
+2. В отчёте указать reviewer `academic-style-reviewer`.
 
 ## Validation
-Каждое замечание привязано к фрагменту и объясняет потерю ясности/точности; не используются универсальные пороги «человечности» или рейтинг AI; сильные стороны кратко указаны при необходимости.
+По правилам `academic-style-reviewer`.
 
 ## Failure cases
-Неполный текст → incomplete с coverage. Неизвестен жанр → оценивать ясность без навязывания структуры. Детекторный score не является основанием редакторской правки.
+Нет доступа к `academic-style-reviewer` → вернуть `blocked`, не выполнять сокращённую проверку.

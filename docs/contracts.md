@@ -56,6 +56,24 @@
 
 При создании или обновлении плана указать в карточках `rhetorical_mode` и `opening` из закрытого списка `normative_fact|definition_or_quote|data_limitation|table_or_figure|code_or_config|measured_result|scenario`; `scenario` — не более чем у двух разделов работы. В outline — сводку типов начал и `anchor_scenarios` (не более одного на главу, каждый привязан не более чем к двум разделам). Старые карточки допустимы. При драфтинге без этих полей Writer выбирает вход по задаче и доступным соседним карточкам, не используя `scenario`, если бюджет уже исчерпан.
 
+Синтаксис полей карточек, outline и контекста. Скалярное поле — отдельная строка `имя: значение` (английское имя поля из контракта; допустимы маркер списка, обрамление `` ` `` или `**`, YAML front matter и строка таблицы `| имя | значение |`). Поле-список — строка `имя:` или заголовок `## имя`, за которыми идут пункты списка `- …`. Порядок разделов задаёт поле `order` в outline со списком ID. `opening_summary` в outline хранит сводку типов начал. Каждый пункт `anchor_scenarios` содержит название сценария и ID привязанных разделов в том же пункте или его подпунктах. Объём раздела указывается полем `word_budget` числом слов. Пример карточки:
+
+```markdown
+# 1.2 Виды банковских гарантий
+id: 01_02
+parent_id: 01
+text_path: chapters/01/01_02.md
+context_path: chapters/01/01_02_context.md
+summary_path: chapters/01/01_02_summary.md
+goal: Разграничить виды гарантий по основанию выдачи.
+opening: definition_or_quote
+rhetorical_mode: classification
+word_budget: 1400
+prerequisite_ids: 01_01
+```
+
+Соблюдение этих правил проверяет `python -X utf8 tools/plan_check.py <thesis_root>`: ошибки (`fail`) блокируют утверждение плана, предупреждения (`warnings`) относятся к старым карточкам, выведенному порядку и рекомендуемым полям. Разбор терпим к оформлению, но не угадывает поле под другим именем. Карточка, у которой есть дочерние карточки (`parent_id`), считается контейнером: собственные пути ей не обязательны. Её `text_path` (например, собранный `chapters/01/chapter.md`) не читается как текст раздела и не участвует в проверке соседних начал и порядка сборки.
+
 Все Skills разрешают пути через карточку раздела: шаблон `<id>.md` — соглашение по умолчанию, а не вычисление пути для всех случаев. Например, `intro` → `chapters/00/introduction.md`, context → `chapters/00/intro_context.md`, summary → `chapters/00/intro_summary.md`; `conclusion` → `chapters/99/conclusion.md`. Выводы главы — отдельный обычный раздел `ch01-conclusion` с оригиналом `chapters/01/conclusion.md`, собственной карточкой, контекстом, summary и проверками. `chapters/01/chapter.md` собирает издатель детерминированным соединением оригиналов в порядке плана; он не создаёт нового содержания и зависит от путей, порядка и хешей оригиналов. Конкретный сборщик относится к будущему рантайму; при последовательном исполнении это та же механическая операция издателя.
 
 ## C. Источники и конспекты
@@ -101,7 +119,7 @@
 
 ## E. Контекст, summary и термины
 
-Context: target_id, input_hashes, generated_at, estimated_tokens и метод оценки, цель, место в плане, opening, rhetorical_mode, already_said, forbidden_restatements, introduced_terms, relevant_sources, source_quotes (точные цитаты из source_notes с S-ID и локатором), claims_to_establish, usable_facts, non_repetition, boundaries, missing_evidence, included/excluded. Все включённые доказательства должны иметь трассу до оригинала. Устаревшие входы → context stale; незаполненные `already_said` или `forbidden_restatements` без явной причины → context incomplete. Writer не использует stale или incomplete контекст.
+Context: target_id, input_hashes, generated_at, estimated_tokens и метод оценки, цель, место в плане, opening, rhetorical_mode, already_said, forbidden_restatements, introduced_terms, relevant_sources, source_quotes (точные цитаты из source_notes с S-ID и локатором), claims_to_establish, usable_facts, non_repetition, boundaries, missing_evidence, included/excluded. Все включённые доказательства должны иметь трассу до оригинала. Устаревшие входы → context stale; незаполненные `already_said` или `forbidden_restatements` без явной причины → context incomplete. Writer не использует stale или incomplete контекст. Явная пустота записывается маркером и причиной в той же строке, например `already_said: [] — первый раздел работы` или `forbidden_restatements: нет — первый раздел работы`. Полноту контекста по синтаксису раздела B проверяет `python -X utf8 tools/plan_check.py <thesis_root> --context <id>`; свежесть по хешам остаётся задачей издателя.
 
 Summary: section_id, source_text_hash, review_status, основные claims с IDs, introduced_terms с T-ID терминологии (для терминов использовать префикс `TERM-`, чтобы не путать с задачами `T01`), conclusions, S/R-IDs, forward_facts, unresolved. Обычно 200–400 слов, сложный раздел можно делить; не добавлять новых фактов. Если summary создан до закрытия проблем, `provisional` и явные пробелы, не `verified`.
 
