@@ -94,7 +94,20 @@ python -X utf8 tools/check_ai_detector.py thesis/exports/final.md --compare-mode
     с одинаковой POS-схемой первых двух слов, частые схемы, пары подряд идущих
     связок, доля абзацев с выводом-итогом в конце, панчлайны.
   - `budgets`: наблюдаемые частоты против бюджетов профиля стиля.
-  - `section_openings` и `opening_types`: тип начала каждого раздела.
+  - `section_openings` и `opening_types`: тип начала каждого раздела в словаре карточек плана
+    (`normative_fact`, `definition_or_quote`, `data_limitation`, `table_or_figure`, `code_or_config`,
+    `measured_result`, `scenario`) либо `unclassified`; `confidence` (`high`, `low` или `null`),
+    `form` для сценария (`question` или `condition`), `candidates` (все типы, чьи признаки сработали)
+    и `pivot_to_generalization`. Плановый тип из `candidates` считается совпадением.
+    В схеме 2 (`schema_version: 2`) прежние `question`, `table_or_figure_reference`,
+    `definition`, `code_or_configuration` и `statement` заменены этими значениями.
+  - `opening_check` (при запуске с `--thesis-root`): сверка начала каждого файла раздела с `opening`
+    карточки — `match`, `mismatch` (только при `confidence: high`), `not_verified`, `not_planned`, `no_prose`.
+  - `repeated_phrases`: кандидаты повторных оборотов (n-граммы из 3–6 слов внутри предложения
+    от трёх вхождений) и доля их вхождений. Клише профиля считаются отдельно в `budgets.template_phrase`.
+  - `specificity`: опоры конкретики в прозе — числа, отсылки `[S…]`/`[R…]`/`[n]` и «(Автор, год)», цитаты,
+    имена собственные после первого слова предложения, термины на латинице; плотность на 1000 слов
+    и абзацы от 60 слов без опор. Это приблизительный признак, а не оценка качества.
   - `internal_ids`: `[S…]`, `[R…]`, `NEEDS_EVIDENCE`, `RQ…`, `T…`, IDs claims и терминов вне кода.
   - `cross_section_overlap` (Jaccard содержательных лемм абзацев разных разделов)
     и `recurring_term_pairs` (пары существительных или идентификаторов,
@@ -102,8 +115,12 @@ python -X utf8 tools/check_ai_detector.py thesis/exports/final.md --compare-mode
   - `findings`: кандидаты `AUTO-…` с кодами профиля (`GERUND_TAIL`,
     `PARALLEL_SERIES`, `HOOK_PIVOT`, `PUNCHLINE_CLOSER`, `EXHAUSTIVE_ENUMERATION`,
     `CONTRAST_FRAME`, `INTENSIFIER`, `META_ASSURANCE`, `INTERNAL_ID_LEAK`,
-    `CROSS_SECTION_RESTATEMENT`, `LOW_VARIATION`, `REPEATED_STRUCTURE`, `EXCESSIVE_WE`),
-    координатами абзаца, фрагментом и признаком `over_budget`.
+    `CROSS_SECTION_RESTATEMENT`, `LOW_VARIATION`, `REPEATED_STRUCTURE`, `EXCESSIVE_WE`,
+    `EXCESSIVE_NEUTRALITY`, `REPEATED_PHRASE`, `TEMPLATE_CONCLUSION`, `OPENING_MISMATCH`, `TEMPLATE_INTRO`,
+    `TEMPLATE_PHRASE`, `LOW_CONTEXT_SPECIFICITY`),
+    координатами абзаца, фрагментом и признаком `over_budget`. Признак `ranking: false`
+    означает, что кандидат не входит в `paragraphs[].codes` и не влияет на `paragraph_ranking`;
+    такие коды абзаца перечислены в `paragraphs[].advisory_codes`.
     Это кандидаты для ревьюера, а не доказательство авторства.
 - `paragraph_ranking`: абзацы с сигналами, упорядоченные для правки. Уровень `A` —
   все модели не ниже `--max-threshold` и есть структурный код; `B` — все модели
@@ -116,7 +133,17 @@ python -X utf8 tools/check_ai_detector.py thesis/exports/final.md --compare-mode
 
 ```powershell
 python -X utf8 tools/structural_style.py thesis/exports/final.md --output thesis/reviews/structural.json
+# Все написанные разделы в порядке outline, со сверкой начал с карточками:
+python -X utf8 tools/structural_style.py --thesis-root thesis --output thesis/reviews/structural_draft.json
+# Один раздел со сверкой начала с его карточкой:
+python -X utf8 tools/structural_style.py thesis/chapters/01/01_02.md --thesis-root thesis
 ```
+
+При нескольких файлах или `--thesis-root` разделы соединяются пустой строкой, как в
+`tools/build_final.py`. Координаты `markdown_start/markdown_end` отсчитываются в соединённом тексте,
+а `sources` хранит диапазон, хеш и `section_id` каждого файла. Если каждый файл сопоставлен с карточкой,
+`internal_id_policy: originals`: утечкой `INTERNAL_ID_LEAK` считаются только коды `T…`/`RQ…`, а маркеры
+`[S…]`, `[R…]` и `NEEDS_EVIDENCE` остаются допустимой рабочей разметкой. Счётчики `internal_ids` полные в обоих режимах.
 
 Схема версии 4 сохраняет поля версии 3: `windows`, `window_offsets`, `mean` и хеши. Поля
 `label_at_mean_threshold` и `label_at_weighted_threshold` с human/ai удалены;

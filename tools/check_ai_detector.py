@@ -15,10 +15,10 @@ from importlib import metadata
 
 if __package__:
     from .ai_detector_models import MODEL_REPOSITORIES, legacy_model_dir, resolve_model_dir
-    from .structural_style import clean_prose, markdown_blocks, structural_report
+    from .structural_style import clean_prose, markdown_blocks, ngram_counts, structural_report
 else:
     from ai_detector_models import MODEL_REPOSITORIES, legacy_model_dir, resolve_model_dir
-    from structural_style import clean_prose, markdown_blocks, structural_report
+    from structural_style import clean_prose, markdown_blocks, ngram_counts, structural_report
 
 
 @lru_cache(maxsize=1)
@@ -192,9 +192,7 @@ def style_metrics(text, mattr_window=50):
         return {'mean': statistics.mean(lengths), 'variance': statistics.pvariance(lengths),
                 'cv': statistics.pstdev(lengths)/statistics.mean(lengths)} if lengths else None
     repeats = {}
-    for size in range(3, 7):
-        grams = Counter(tuple(ws[i:i+size]) for p in paragraphs
-                        for ws in [words(p)] for i in range(len(ws)-size+1))
+    for size, grams in ngram_counts([words(p) for p in paragraphs]).items():
         total = sum(grams.values())
         repeats[str(size)] = {'repeated_occurrence_fraction': sum(n for n in grams.values() if n > 1)/total if total else None,
                              'candidates': [{'text': ' '.join(g), 'count': n} for g,n in grams.most_common(20) if n > 1]}
