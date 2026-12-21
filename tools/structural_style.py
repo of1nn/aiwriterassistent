@@ -53,6 +53,19 @@ INTERNAL_IDS = {
     'task_codes': re.compile(r'(?<![\w-])T\d{2,3}(?:[\u2013-]T\d{2,3})?(?![\w-])'),
     'claim_ids': re.compile(r'(?<![\w-])(?:C|E)-\d{2}_\d{2}-\d{3}(?![\w-])|(?<![\w-])TERM-\d{3,}(?![\w-])'),
 }
+# Requirement codes copied from project documentation; the thesis numbers requirements itself.
+# Kept out of INTERNAL_IDS so that build_final.py does not refuse on them: they are review candidates.
+REQUIREMENT_CODES = re.compile(r'(?<![\w-])(?:FR|NFR|UC|US|REQ)-\d{1,3}(?:\.\d{1,3})?(?![\w-])')
+PROJECT_META = {
+    'agent_instruction_files': re.compile(r'(?<![\w.-])(?:CLAUDE|AGENTS|GEMINI|SKILL)\.md(?![\w-])', re.IGNORECASE),
+    'commit_refs': re.compile(r'(?<![\w-])(?:коммит\w*|commit\w*)[)\]»"]?\s*(?:№\s*)?[`"«(]?[0-9a-f]{7,40}(?![\w-])'
+                              r'|(?<![\w-])[0-9a-f]{40}(?![\w-])', re.IGNORECASE),
+    'local_paths': re.compile(r'(?<![\w/\\])[A-Za-z]:[\\/][^\s`)\]»"|]+|(?<![\w.:/])/(?:home|Users|mnt|c|d)/[^\s`)\]»"|]+'),
+}
+CITATION = re.compile(INTERNAL_MARKER.pattern + '|' + NUMERIC_REF.pattern)
+SOURCE_COLUMN_HEADERS = {'источник', 'источники', 'основание', 'основания', 'ссылка', 'ссылки', 'литература',
+                         'источник данных', 'источники данных', 'source', 'sources', 'reference', 'references'}
+TABLE_SEPARATOR = re.compile(r'\s*:?-{3,}:?\s*')
 WEAK_MODALS = re.compile(
     r'(?<![\w-])(?:можно\s+предположить|можно\s+(?:было\s+бы\s+)?(?:сказать|утверждать|говорить)|'
     r'(?:следует|стоит|необходимо|нужно)\s+(?:учитывать|принимать\s+во\s+внимание)\s+(?:возможность|то,?\s+что)|'
@@ -340,7 +353,40 @@ def budget_hits(positions, window):
     return [i for i in range(1, len(positions)) if positions[i] - positions[i - 1] < window]
 
 
-ORIGINAL_LEAK_KINDS = ('rq_codes', 'task_codes')
+ORIGINAL_LEAK_KINDS = ('rq_codes', 'task_codes', 'requirement_codes')
+
+
+def table_cells(line):
+    cells = [cell.strip() for cell in re.split(r'(?<!\\)\|', line.strip())]
+    if cells and not cells[0]:
+        cells = cells[1:]
+    if cells and not cells[-1]:
+        cells = cells[:-1]
+    return cells
+
+
+def misplaced_citations(block):
+    """Citations in captions or table headers, and columns that hold nothing but citations."""
+    if block['kind'] == 'caption':
+        return [('caption', block['text'].strip())] if CITATION.search(INLINE_CODE.sub(' ', block['text'])) else []
+    if block['kind'] != 'table':
+        return []
+    rows = [table_cells(line) for line in block['text'].splitlines() if line.strip().startswith('|')]
+    rows = [row for row in rows if row]
+    if not rows:
+        return []
+    header = rows[0]
+    body = [row for row in rows[1:] if not all(TABLE_SEPARATOR.fullmatch(cell) for cell in row)]
+    issues = []
+    if any(CITATION.search(INLINE_CODE.sub(' ', cell)) for cell in header):
+        issues.append(('header', ' | '.join(header)))
+    for column, name in enumerate(header):
+        values = [row[column] for row in body if column < len(row) and row[column]]
+        only_citations = bool(values) and all(not re.sub(r'[\s,;.]+', '', CITATION.sub('', value)) for value in values)
+        title = re.sub(r'\s+', ' ', CITATION.sub('', name).replace('*', '')).strip().lower()
+        if title in SOURCE_COLUMN_HEADERS or only_citations:
+            issues.append(('source_column', name))
+    return issues
 
 
 def structural_report(body, analyzer=None, use_default_analyzer=True, planned_openings=None, id_policy='export'):
@@ -348,7 +394,7 @@ def structural_report(body, analyzer=None, use_default_analyzer=True, planned_op
 
     ``planned_openings`` is an optional list of ``{'section_id', 'opening', 'markdown_start',
     'markdown_end'}`` ranges (one per section file) to compare with the detected opening.
-    ``id_policy='originals'`` reports only task and question codes as leaks: section originals
+    ``id_policy='originals'`` reports only task, question and project requirement codes as leaks: section originals
     must keep ``[S…]``, ``[R…]`` and ``NEEDS_EVIDENCE`` markers until the export.
     """
     if analyzer is None and use_default_analyzer:
@@ -661,6 +707,7 @@ def structural_report(body, analyzer=None, use_default_analyzer=True, planned_op
             continue
         plain = INLINE_CODE.sub(' ', block['text'])
         found = {name: len(pattern.findall(plain)) for name, pattern in INTERNAL_IDS.items()}
+        found['requirement_codes'] = len(REQUIREMENT_CODES.findall(plain))
         found = {name: count for name, count in found.items() if count}
         leaks.update(found)
         if id_policy == 'originals':
@@ -670,6 +717,27 @@ def structural_report(body, analyzer=None, use_default_analyzer=True, planned_op
                                      'markdown_end': block['end']},
                 'Служебные идентификаторы в чистовом тексте: ' + ', '.join(f'{k}={v}' for k, v in found.items()) + '.',
                 block['text'][:200], block_kind=block['kind'], counts=found)
+
+    # Preparation metadata and misplaced citations: same rule for originals and exports, code included.
+    meta = Counter()
+    for block in blocks:
+        where = {'index': None, 'section': block['section'], 'markdown_start': block['start'],
+                 'markdown_end': block['end']}
+        found = {name: len(pattern.findall(block['text'])) for name, pattern in PROJECT_META.items()}
+        found = {name: count for name, count in found.items() if count}
+        if found:
+            meta.update(found)
+            add('PROJECT_META_LEAK', where,
+                'Служебные сведения о подготовке работы (файлы инструкций агентов, коммиты, локальные пути): '
+                + ', '.join(f'{k}={v}' for k, v in found.items()) + '.',
+                block['text'][:200], ranking=False, block_kind=block['kind'], counts=found)
+        for pattern, excerpt in misplaced_citations(block):
+            detail = {'caption': 'Отсылка в названии таблицы или подписи рисунка; перенести в текст или ячейку.',
+                      'header': 'Отсылка в заголовке столбца; перенести в ячейки или в предложение перед таблицей.',
+                      'source_column': 'Отдельный столбец отсылок; перенести отсылки в ячейки со значениями '
+                                       'и удалить столбец.'}[pattern]
+            add('TABLE_CITATION', where, detail, excerpt[:200], ranking=False, block_kind=block['kind'],
+                pattern=pattern)
 
     # Cross-section restatement by content-lemma overlap.
     overlaps, recurring_pairs = [], []
@@ -782,6 +850,7 @@ def structural_report(body, analyzer=None, use_default_analyzer=True, planned_op
                                        'are not excluded automatically.'},
         'internal_ids': dict(leaks),
         'internal_id_policy': id_policy,
+        'project_meta': dict(meta),
         'cross_section_overlap': overlaps[:20],
         'recurring_term_pairs': recurring_pairs,
         'recurring_term_pairs_method': 'Pairs of nouns or identifiers found together in paragraphs of at least four sections; '

@@ -156,6 +156,38 @@ class FindingTests(unittest.TestCase):
         self.assertEqual(leak(originals), [{'task_codes': 1}])
         self.assertEqual(originals['internal_ids'], export['internal_ids'])
 
+    def test_requirement_codes_leak_in_originals(self):
+        document = ('Требование FR-3 задаёт учёт заявок [S001].\n\n'
+                    '| № | Требование |\n|---|---|\n| NFR-2 | Время ответа |\n\nПоле `FR-1` описано в коде.')
+        report = structural_report(document, use_default_analyzer=False, id_policy='originals')
+        leaks = [f['counts'] for f in report['findings'] if f['code'] == 'INTERNAL_ID_LEAK']
+        self.assertEqual(leaks, [{'requirement_codes': 1}, {'requirement_codes': 1}])
+        self.assertEqual(report['internal_ids']['requirement_codes'], 2)
+
+    def test_project_meta_leak(self):
+        document = ('Правила описаны в `CLAUDE.md` проекта.\n\n'
+                    'Использована версия (коммит) 2316482 из C:\\Dev\\garant-flow и /home/user/app.\n\n'
+                    'Документация доступна по адресу https://fastapi.tiangolo.com/c/docs/ и в файле README.md.')
+        report = structural_report(document, use_default_analyzer=False)
+        meta = [f['counts'] for f in report['findings'] if f['code'] == 'PROJECT_META_LEAK']
+        self.assertEqual(meta, [{'agent_instruction_files': 1}, {'commit_refs': 1, 'local_paths': 2}])
+        self.assertEqual(report['project_meta'], {'agent_instruction_files': 1, 'commit_refs': 1, 'local_paths': 2})
+        self.assertTrue(all(not f['ranking'] for f in report['findings'] if f['code'] == 'PROJECT_META_LEAK'))
+
+    def test_misplaced_table_citations(self):
+        document = ('Таблица 1 - Хронология изменений [S001; S002]\n\n'
+                    '| Дата | Событие [S003] | Основание |\n|---|---|---|\n'
+                    '| 2021 | Понятие заменено | [S001, ст. 45] |\n| 2022 | Реестр расширен | [S002] |\n\n'
+                    'Таблица 2 - Технологии\n\n'
+                    '| Задача | Технология | Ссылки |\n|---|---|---|\n| API | FastAPI | [4]; [5] |\n\n'
+                    'Сравнение составлено по описаниям продуктов [S004] (таблица 3).\n\n'
+                    'Таблица 3 - Аналоги\n\n'
+                    '| Функция | Продукт |\n|---|---|\n| Учёт | есть [S004] |\n| Отчёт \\| выгрузка | нет |')
+        report = structural_report(document, use_default_analyzer=False)
+        found = [f['pattern'] for f in report['findings'] if f['code'] == 'TABLE_CITATION']
+        self.assertEqual(found, ['caption', 'header', 'source_column', 'source_column'])
+        self.assertTrue(all(not f['ranking'] for f in report['findings'] if f['code'] == 'TABLE_CITATION'))
+
     def test_weak_modals_over_budget(self):
         filler = ' '.join(['текст'] * 30)
         document = (f'Можно предположить, что {filler}. По-видимому, {filler}.\n\n'
